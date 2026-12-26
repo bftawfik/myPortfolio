@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ThemeSwitch } from "../components/ThemeSwitch";
 import { PORTFOLIO_DATA } from "../data/portfolio";
@@ -27,6 +27,7 @@ import { ArchiveEditor } from "./editors/ArchiveEditor";
 import { ContactsEditor } from "./editors/ContactsEditor";
 import { ExperienceEditor } from "./editors/ExperienceEditor";
 import { FeaturedProjectsEditor } from "./editors/FeaturedProjectsEditor";
+import { HeaderFooterEditor } from "./editors/HeaderFooterEditor";
 import { LeadershipEditor } from "./editors/LeadershipEditor";
 import { PillarsEditor } from "./editors/PillarsEditor";
 import { ProfileEditor } from "./editors/ProfileEditor";
@@ -38,6 +39,7 @@ interface AdminPageProps {
 }
 
 type AdminMode = "visual" | "json";
+type AdminSectionKey = PortfolioSectionKey | "headerFooter";
 
 const DRAFT_STORAGE_KEY = "bftawfik-admin-draft";
 const BUILD_STORAGE_KEY = "bftawfik-admin-last-build";
@@ -116,7 +118,7 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
   const [backup, setBackup] = useState<PortfolioData | null>(null);
   const [mode, setMode] = useState<AdminMode>("visual");
   const [activeSection, setActiveSection] =
-    useState<PortfolioSectionKey>("profile");
+    useState<AdminSectionKey>("profile");
   const [dirtyCount, setDirtyCount] = useState(initial.hasDraft ? 1 : 0);
   const [saving, setSaving] = useState(false);
   const [lastPublishUrl, setLastPublishUrl] = useState<string | null>(null);
@@ -531,21 +533,36 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
           <aside className="ad-sidebar" aria-label="Content sections">
             <div className="ad-sidebar-label">Site Content</div>
             {PORTFOLIO_SECTIONS.map((section) => (
-              <button
-                key={section.key}
-                id={`admin-nav-${section.key}`}
-                type="button"
-                className="ad-nav-item"
-                aria-current={
-                  activeSection === section.key ? "page" : undefined
-                }
-                onClick={() => setActiveSection(section.key)}
-              >
-                <span>{section.label}</span>
-                <span className="ad-nav-count">
-                  {sectionCount(data, section.key)}
-                </span>
-              </button>
+              <Fragment key={section.key}>
+                <button
+                  id={`admin-nav-${section.key}`}
+                  type="button"
+                  className="ad-nav-item"
+                  aria-current={
+                    activeSection === section.key ? "page" : undefined
+                  }
+                  onClick={() => setActiveSection(section.key)}
+                >
+                  <span>{section.label}</span>
+                  <span className="ad-nav-count">
+                    {sectionCount(data, section.key)}
+                  </span>
+                </button>
+                {section.key === "profile" && (
+                  <button
+                    id="admin-nav-headerFooter"
+                    type="button"
+                    className="ad-nav-item"
+                    aria-current={
+                      activeSection === "headerFooter" ? "page" : undefined
+                    }
+                    onClick={() => setActiveSection("headerFooter")}
+                  >
+                    <span>Header &amp; Footer</span>
+                    <span className="ad-nav-count">2</span>
+                  </button>
+                )}
+              </Fragment>
             ))}
             <div className="ad-sidebar-divider" />
             <button
@@ -594,6 +611,12 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
 
             {activeSection === "profile" && (
               <ProfileEditor
+                value={data.profile}
+                onChange={(profile) => updateData({ ...data, profile })}
+              />
+            )}
+            {activeSection === "headerFooter" && (
+              <HeaderFooterEditor
                 value={data.profile}
                 onChange={(profile) => updateData({ ...data, profile })}
               />
@@ -663,6 +686,31 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
           />
         </main>
       )}
+
+      <footer className="ad-footer">
+        <div className="ad-footer-inner">
+          <div className="ad-footer-left">
+            <img
+              src={data.profile.logoPath}
+              alt={data.profile.brand}
+              style={{ height: "20px", borderRadius: "3px" }}
+            />
+            <span>
+              &copy; {data.profile.copyrightYear} {data.profile.fullName}
+            </span>
+            <span className="ad-brand-tag">
+              {IS_DEV ? "Dev Admin" : "Online Admin"}
+            </span>
+          </div>
+          <div className="ad-footer-right">
+            <span className="ad-mono">{data.profile.siteLabel}</span>
+            <span>·</span>
+            <Link to="/" className="link-action" style={{ fontSize: "12px" }}>
+              ← View live site
+            </Link>
+          </div>
+        </div>
+      </footer>
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">

@@ -15,23 +15,16 @@ export const ProfileEditor = ({ value, onChange }: ProfileEditorProps) => {
         <div>
           <h2 className="ad-card-title">Profile, Hero &amp; Impact Metrics</h2>
           <p className="ad-card-subtitle">
-            Controls your navbar logo, Home hero copy, impact strip, and footer
-            metadata.
+            Controls your Home hero copy, identity details, and impact strip.
+            Header &amp; Footer fields live in the dedicated{" "}
+            <strong>Header &amp; Footer</strong> tab.
           </p>
         </div>
       </div>
 
       <div className="ad-card-body">
         <div className="ad-field-grid">
-          <label className="ad-field">
-            <span className="ad-label">Brand Wordmark</span>
-            <input
-              className="ad-input"
-              value={value.brand}
-              onChange={(e) => update("brand", e.target.value)}
-            />
-          </label>
-          <label className="ad-field">
+          <label className="ad-field full">
             <span className="ad-label">Full Name</span>
             <input
               className="ad-input"
@@ -95,39 +88,12 @@ export const ProfileEditor = ({ value, onChange }: ProfileEditorProps) => {
               onChange={(e) => update("phone", e.target.value)}
             />
           </label>
-          <label className="ad-field">
+          <label className="ad-field full">
             <span className="ad-label">Resume PDF URL</span>
             <input
               className="ad-input ad-mono"
               value={value.resumeUrl}
               onChange={(e) => update("resumeUrl", e.target.value)}
-            />
-          </label>
-          <label className="ad-field">
-            <span className="ad-label">Logo Path</span>
-            <input
-              className="ad-input ad-mono"
-              value={value.logoPath}
-              onChange={(e) => update("logoPath", e.target.value)}
-            />
-          </label>
-          <label className="ad-field">
-            <span className="ad-label">Site Label</span>
-            <input
-              className="ad-input ad-mono"
-              value={value.siteLabel}
-              onChange={(e) => update("siteLabel", e.target.value)}
-            />
-          </label>
-          <label className="ad-field">
-            <span className="ad-label">Copyright Year</span>
-            <input
-              type="number"
-              className="ad-input ad-mono"
-              value={value.copyrightYear}
-              onChange={(e) =>
-                update("copyrightYear", Number(e.target.value) || 2026)
-              }
             />
           </label>
         </div>
