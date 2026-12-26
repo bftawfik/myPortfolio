@@ -1,6 +1,7 @@
 import { useReducer, type CSSProperties } from "react";
 import { Link, useOutletContext } from "react-router";
 import { CaseStudyModal } from "../components/CaseStudyModal";
+import { EditableText } from "../components/EditableText";
 import type { LayoutOutletContext } from "../components/Layout";
 import { ProjectCard } from "../components/ProjectCard";
 import {
@@ -42,19 +43,13 @@ export const HomePage = () => {
             </p>
 
             <h1 className="hero-title">
-              Leading web architecture,
-              <br />
-              engineering teams &amp; delivery
+              {PROFILE.heroHeadline.replace(/\.$/, "")}
               <span className="text-sky">.</span>
             </h1>
 
             <p className="lead">
-              I&rsquo;m <span className="text-strong">{PROFILE.fullName}</span>,
-              based in {PROFILE.location}. Programming since{" "}
-              {PROFILE.codingSince}, I own systems end to end — from{" "}
-              <span className="text-blue">React/Next.js architecture</span> to{" "}
-              <span className="text-sky">growing engineers</span> and{" "}
-              <span className="text-amber">CI/CD release reliability</span>.
+              I&rsquo;m <span className="text-strong">{PROFILE.fullName}</span>.{" "}
+              {PROFILE.heroSummary}
             </p>
 
             <div className="actions-row">
@@ -85,16 +80,16 @@ export const HomePage = () => {
               <p className="impact-label">Programming &amp; web engineering since</p>
             </div>
             <div>
-              <p className="impact-value">
-                <span className="slot-chip slot-chip-lg">[X+]</span>
+              <p className="impact-value text-sky">
+                <EditableText text={PROFILE.impactTeamMetric} />
               </p>
-              <p className="impact-label">Engineers managed &amp; mentored</p>
+              <p className="impact-label">{PROFILE.impactTeamLabel}</p>
             </div>
             <div>
-              <p className="impact-value">
-                <span className="slot-chip slot-chip-lg">[N+]</span>
+              <p className="impact-value text-blue">
+                <EditableText text={PROFILE.impactSystemsMetric} />
               </p>
-              <p className="impact-label">Production apps &amp; pipelines owned</p>
+              <p className="impact-label">{PROFILE.impactSystemsLabel}</p>
             </div>
             <div>
               <p className="impact-value text-blue">3-in-1</p>

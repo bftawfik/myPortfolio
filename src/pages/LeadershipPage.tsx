@@ -2,10 +2,11 @@ import { useState } from "react";
 import { EditableText } from "../components/EditableText";
 import { QuoteCard } from "../components/QuoteCard";
 import {
+  ABOUT,
   DEVOPS_PRACTICES,
   EXPERIENCE_ROLES,
+  LEADERSHIP,
   PEOPLE_PRACTICES,
-  PROFILE,
   QUOTES,
   STACK_GROUPS,
 } from "../data/portfolio";
@@ -75,7 +76,7 @@ export const LeadershipPage = () => {
                 Growing strong, autonomous engineers
               </h2>
               <p className="body-muted">
-                <EditableText text="Currently managing [X direct reports] across [squad / domain] with end-to-end delivery ownership." />
+                <EditableText text={LEADERSHIP.peopleIntro} />
               </p>
             </div>
 
@@ -122,13 +123,17 @@ export const LeadershipPage = () => {
                 }}
               >
                 <p style={{ margin: 0 }}>
-                  <EditableText text="Release cadence: [e.g. weekly / on-demand]" />
+                  <EditableText
+                    text={`Release cadence: ${LEADERSHIP.devopsReleaseCadence}`}
+                  />
                 </p>
                 <p style={{ margin: 0 }}>
-                  <EditableText text="Pipelines standardized: [N+ repos]" />
+                  <EditableText
+                    text={`Pipelines standardized: ${LEADERSHIP.devopsPipelines}`}
+                  />
                 </p>
                 <p style={{ margin: 0 }}>
-                  <EditableText text="Key win: [build/deploy time -X%]" />
+                  <EditableText text={`Key win: ${LEADERSHIP.devopsKeyWin}`} />
                 </p>
               </div>
             </div>
@@ -211,15 +216,9 @@ export const LeadershipPage = () => {
                   About &amp; Stack
                 </p>
                 <h2 className="section-title" style={{ fontSize: "1.5rem" }}>
-                  Pragmatic engineering grounded in fundamentals
+                  {ABOUT.heading}
                 </h2>
-                <p className="body-muted">
-                  Programming since {PROFILE.codingSince} taught me that
-                  reliable systems come from clarity, not hype. I value
-                  maintainable architecture, calm releases, honest
-                  communication, and helping the people around me do their best
-                  work.
-                </p>
+                <p className="body-muted">{ABOUT.bio}</p>
               </div>
 
               <div className="grid-2">

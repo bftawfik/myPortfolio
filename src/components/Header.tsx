@@ -40,6 +40,17 @@ export const Header = ({
           <NavLink id="nav-leadership" to="/leadership" className={navLinkClass}>
             Leadership
           </NavLink>
+          {import.meta.env.DEV && (
+            <NavLink
+              id="nav-admin"
+              to="/admin"
+              className={({ isActive }) =>
+                joinClasses("nav-link", "text-amber", isActive && "active")
+              }
+            >
+              Admin
+            </NavLink>
+          )}
 
           <ThemeSwitch theme={theme} onChange={onThemeChange} />
 
