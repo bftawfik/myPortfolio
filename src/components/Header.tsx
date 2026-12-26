@@ -4,6 +4,9 @@ import { joinClasses } from "../fp/composition";
 import type { ThemeMode } from "../fp/portfolioDomain";
 import { ThemeSwitch } from "./ThemeSwitch";
 
+const ADMIN_ENABLED =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_ADMIN === "true";
+
 interface HeaderProps {
   readonly theme: ThemeMode;
   readonly onThemeChange: (theme: ThemeMode) => void;
@@ -40,7 +43,7 @@ export const Header = ({
           <NavLink id="nav-leadership" to="/leadership" className={navLinkClass}>
             Leadership
           </NavLink>
-          {import.meta.env.DEV && (
+          {ADMIN_ENABLED && (
             <NavLink
               id="nav-admin"
               to="/admin"

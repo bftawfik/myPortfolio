@@ -13,29 +13,40 @@ Personal portfolio of **Bishoy Farouk Tawfik** — Senior Technical Lead, People
 - **Vanilla CSS** with `--pf-*` theme tokens for dark/light switching (`localStorage`-persisted)
 - **Node.js `>=22.22.0`**
 
-## Single-Source-of-Truth Architecture (Option 1)
+## Single-Source-of-Truth Architecture
 
-- **`src/data/portfolio.json`** — single JSON file driving the entire portfolio (profile, hero, metrics, pillars, featured case studies, archive, People & DevOps SPOC, experience timeline, about/stack, quotes, and contact links).
-- **`src/fp/portfolioSchema.ts`** — shared immutable schema, `Result<T, E>` validators, export/import transforms, and immutable collection helpers used by the site, `/admin`, Vite dev save plugin, and CI tests.
-- **`src/admin/` (dev-only)** — mounted at **`/#/admin`** strictly when `import.meta.env.DEV` is true and **completely stripped from production builds (`dist/`)**. Includes:
-  - **Visual Editor** for every section, with search, reordering, tag chip editing, color pickers, and remaining `[slot]` counter.
-  - **JSON Import / Export Studio** with selective section export, indentation/minify, `_meta`, omit-empty option, drag-and-drop import, strict validation, **Replace** vs **Merge by ID**, and Undo.
-  - **Direct Save (`Save to portfolio.json`)** backed by the dev-only Vite middleware (`POST /__admin/save` in `vite.config.ts`) that validates with the shared schema before writing `src/data/portfolio.json` (HMR reloads the site automatically).
-- **`src/fp/composition.ts`** & **`src/fp/option.ts`** — pure `pipe`, `take`, `moduloWrap`, `joinClasses`, and `Option<T>` helpers.
-- **`src/fp/portfolioDomain.ts`** — pure filtering/sorting, bracketed `[slot]` parser (`parseEditableSegments`), and `modalReducer`.
+- **`src/data/portfolio.json`** — single JSON file driving all editable portfolio content.
+- **`src/fp/portfolioSchema.ts`** — shared immutable schema, `Result<T, E>` validators, export/import transforms, and immutable collection helpers used by the site, `/admin`, Vite dev save plugin, Cloudflare publish function, and CI tests.
+- **`src/admin/`** — mounted at **`/#/admin`** during `npm run dev` **or** when built with `VITE_ENABLE_ADMIN=true` (`npm run build:admin`). Standard public **`npm run build`** completely tree-shakes `src/admin/` out of `dist/`.
+- **`functions/api/publish.ts`** — Cloudflare Pages Function (`POST /api/publish`) that verifies Cloudflare Access (`Cf-Access-Authenticated-User-Email`), validates the payload strictly against `portfolioSchema.ts`, and commits `src/data/portfolio.json` (or opens a Pull Request) via the GitHub API.
+- **`src/fp/composition.ts`**, **`src/fp/option.ts`**, **`src/fp/portfolioDomain.ts`** — pure FP primitives, filters/sorters, bracketed `[slot]` parser, and `modalReducer`.
 - **`src/hooks/`** — edge layer isolating side effects (`useTheme`, `useClipboard`, `useEscapeKey`).
 
-## Workflow
+## Scripts
 
 ```bash
-npm run dev        # Start Vite dev server (includes /#/admin & direct JSON save)
-npm run build      # Type-check and build public bundle to dist/ (admin excluded)
-npm run preview    # Preview dist/ locally
-npm run typecheck  # Run tsc --noEmit
-npm run lint       # Run ESLint
-npm test           # Run Vitest tests (including src/data/portfolio.json validation)
+npm run dev          # Start Vite dev server (includes /#/admin & direct save to portfolio.json)
+npm run build        # Public production build to dist/ (admin excluded)
+npm run build:admin  # Admin-enabled build to dist/ (VITE_ENABLE_ADMIN=true)
+npm run preview      # Preview dist/ locally
+npm run typecheck    # Run tsc --noEmit (checks src/, functions/, vite.config.ts)
+npm run lint         # Run ESLint
+npm test             # Run Vitest unit & schema tests
 ```
 
-To update content, either:
-1. Run `npm run dev`, open **`/#/admin`**, edit visually or import JSON, click **Save to portfolio.json**, then commit & push — OR
-2. Ask Antigravity to edit `src/data/portfolio.json` (or add new features + schema + admin editor together in one commit).
+## Hosting the Online Admin (\$0/month on Cloudflare Pages + Access)
+
+1. In **Cloudflare Pages**, create a new project connected to **`bftawfik/myPortfolio`** (`master` branch):
+   - **Build command:** `npm run build:admin`
+   - **Build output directory:** `dist`
+   - **Node version:** `22` (`NODE_VERSION=22`)
+   - **Environment variables / secrets:**
+     - `GITHUB_TOKEN` *(secret)* — fine-grained PAT scoped **only** to `bftawfik/myPortfolio` (**Contents: Read & write**; add **Pull requests: Read & write** if using `pr` mode)
+     - `GITHUB_REPO` — `bftawfik/myPortfolio`
+     - `GITHUB_BRANCH` — `master` *(optional, defaults to `master`)*
+     - `PUBLISH_MODE` — `commit` *(default, auto-deploys immediately)* or `pr` *(opens a PR for review)*
+     - `PUBLISH_FILE_PATH` — `src/data/portfolio.json` *(optional)*
+2. In **Cloudflare Zero Trust → Access → Applications** (free up to 50 users), create a **Self-hosted** application protecting your `*.pages.dev` admin hostname (allow only your email / GitHub account).
+3. Open `https://<your-admin>.pages.dev/#/admin`, sign in via Access, edit visually or import JSON, and click **Publish to GitHub**.
+
+> **Security note:** Never enable `VITE_ENABLE_ADMIN=true` together with a publish token on an unauthenticated public host. Public GitHub Pages (`bftawfik.github.io`) always uses `npm run build` with admin stripped out.

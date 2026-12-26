@@ -9,9 +9,13 @@ import { LeadershipPage } from "./pages/LeadershipPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { WorkPage } from "./pages/WorkPage";
 
-// Dev-only admin route: statically replaced with null in production builds so
-// Vite completely tree-shakes src/admin/* out of dist/.
-const AdminPage = import.meta.env.DEV
+// Admin is included only during local dev OR explicit `build:admin` builds
+// (`VITE_ENABLE_ADMIN=true`). Standard public `npm run build` statically
+// replaces this with null and tree-shakes src/admin/* completely out of dist/.
+const ADMIN_ENABLED =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_ADMIN === "true";
+
+const AdminPage = ADMIN_ENABLED
   ? lazy(() =>
       import("./admin/AdminPage").then((module) => ({
         default: module.AdminPage,

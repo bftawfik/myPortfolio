@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ThemeSwitch } from "../components/ThemeSwitch";
 import { PORTFOLIO_DATA } from "../data/portfolio";
+import { getOrElse, tryCatchOption } from "../fp/option";
 import type { ThemeMode } from "../fp/portfolioDomain";
 import {
   PORTFOLIO_SECTIONS,
@@ -28,6 +29,24 @@ interface AdminPageProps {
 }
 
 type AdminMode = "visual" | "json";
+
+const DRAFT_STORAGE_KEY = "bftawfik-admin-draft";
+const IS_DEV = import.meta.env.DEV;
+const SAVE_ENDPOINT = IS_DEV ? "/__admin/save" : "/api/publish";
+
+const readInitialData = (): { readonly data: PortfolioData; readonly hasDraft: boolean } => {
+  const stored = getOrElse(
+    tryCatchOption(() => {
+      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      const checked = validatePortfolioData(parsed, { strict: true });
+      return checked.ok ? checked.value : null;
+    }),
+    null,
+  );
+  return stored ? { data: stored, hasDraft: true } : { data: PORTFOLIO_DATA, hasDraft: false };
+};
 
 const sectionCount = (
   data: PortfolioData,
@@ -59,13 +78,15 @@ const sectionCount = (
 };
 
 export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
-  const [data, setData] = useState<PortfolioData>(PORTFOLIO_DATA);
+  const [initial] = useState(readInitialData);
+  const [data, setData] = useState<PortfolioData>(initial.data);
   const [backup, setBackup] = useState<PortfolioData | null>(null);
   const [mode, setMode] = useState<AdminMode>("visual");
   const [activeSection, setActiveSection] =
     useState<PortfolioSectionKey>("profile");
-  const [dirtyCount, setDirtyCount] = useState(0);
+  const [dirtyCount, setDirtyCount] = useState(initial.hasDraft ? 1 : 0);
   const [saving, setSaving] = useState(false);
+  const [lastPublishUrl, setLastPublishUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -77,7 +98,7 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, 2600);
+    }, 3200);
   }, []);
 
   useEffect(
@@ -96,7 +117,14 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
 
   const remainingSlots = useMemo(() => countEditableSlots(data), [data]);
 
-  const handleSaveToFile = async () => {
+  const handleSaveDraft = () => {
+    tryCatchOption(() => {
+      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(data));
+    });
+    notify("Draft saved to browser localStorage");
+  };
+
+  const handlePublishOrSave = async () => {
     const validated = validatePortfolioData(data, { strict: true });
     if (!validated.ok) {
       notify(`Validation failed: ${validated.error[0] ?? "Invalid schema"}`);
@@ -104,23 +132,51 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
     }
 
     setSaving(true);
+    setLastPublishUrl(null);
     try {
-      const response = await fetch("/__admin/save", {
+      const response = await fetch(SAVE_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(validated.value, null, 2),
       });
+      const contentType = response.headers.get("content-type") ?? "";
+      const body = contentType.includes("application/json")
+        ? ((await response.json().catch(() => ({}))) as {
+            error?: string;
+            url?: string;
+            mode?: string;
+          })
+        : {};
+
       if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        notify(body.error ?? `Save failed (${response.status})`);
+        if (response.status === 404 || response.status === 405) {
+          handleSaveDraft();
+          notify(
+            "No publish API on this host — saved draft locally. Use JSON Export to download.",
+          );
+          return;
+        }
+        notify(body.error ?? `Publish failed (${response.status})`);
         return;
       }
+
+      tryCatchOption(() => {
+        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      });
       setDirtyCount(0);
-      notify("Saved directly to src/data/portfolio.json");
+      if (body.url) setLastPublishUrl(body.url);
+      notify(
+        IS_DEV
+          ? "Saved directly to src/data/portfolio.json"
+          : body.mode === "pr"
+            ? "Opened Pull Request on GitHub!"
+            : "Published to GitHub — CI will rebuild shortly!",
+      );
     } catch {
-      notify("Save endpoint unavailable — use JSON Export to download.");
+      handleSaveDraft();
+      notify(
+        "Publish endpoint unavailable — saved draft locally. Use JSON Export.",
+      );
     } finally {
       setSaving(false);
     }
@@ -129,7 +185,11 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
   const handleReset = () => {
     setBackup(data);
     setData(PORTFOLIO_DATA);
+    tryCatchOption(() => {
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+    });
     setDirtyCount(0);
+    setLastPublishUrl(null);
     notify("Reset to current portfolio.json");
   };
 
@@ -163,7 +223,9 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
                 style={{ height: "28px" }}
               />
             </Link>
-            <span className="ad-brand-tag">Dev-Only Admin</span>
+            <span className="ad-brand-tag">
+              {IS_DEV ? "Dev Admin" : "Online Admin"}
+            </span>
           </div>
 
           <div className="ad-mode-switch" role="group" aria-label="Admin mode">
@@ -204,14 +266,30 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
             >
               Reset
             </button>
+            {!IS_DEV && (
+              <button
+                id="admin-draft-btn"
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={handleSaveDraft}
+              >
+                Save Draft
+              </button>
+            )}
             <button
               id="admin-save-btn"
               type="button"
               className="btn btn-sm btn-primary"
               disabled={saving}
-              onClick={handleSaveToFile}
+              onClick={handlePublishOrSave}
             >
-              {saving ? "Saving…" : "Save to portfolio.json"}
+              {saving
+                ? IS_DEV
+                  ? "Saving…"
+                  : "Publishing…"
+                : IS_DEV
+                  ? "Save to portfolio.json"
+                  : "Publish to GitHub"}
             </button>
             <ThemeSwitch theme={theme} onChange={onThemeChange} />
           </div>
@@ -221,10 +299,36 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
       <div className="ad-notice">
         <div className="ad-notice-inner">
           <span>
-            This <span className="ad-mono">/admin</span> route only exists in{" "}
-            <span className="ad-mono">npm run dev</span> and is stripped from
-            production builds. Saving writes straight to{" "}
-            <span className="ad-mono">src/data/portfolio.json</span>.
+            {IS_DEV ? (
+              <>
+                Local dev mode — saving writes straight to{" "}
+                <span className="ad-mono">src/data/portfolio.json</span>.
+              </>
+            ) : (
+              <>
+                Online mode —{" "}
+                <strong>Publish to GitHub</strong> calls{" "}
+                <span className="ad-mono">POST /api/publish</span> (Cloudflare
+                Pages Function behind Access), or use{" "}
+                <strong>Save Draft</strong> &amp;{" "}
+                <strong>JSON Import / Export</strong>.
+              </>
+            )}
+            {lastPublishUrl && (
+              <>
+                {" "}
+                ·{" "}
+                <a
+                  href={lastPublishUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sky"
+                  style={{ textDecoration: "underline" }}
+                >
+                  View on GitHub ↗
+                </a>
+              </>
+            )}
           </span>
           <Link to="/" className="link-action" style={{ fontSize: "12px" }}>
             ← View live site
