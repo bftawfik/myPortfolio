@@ -143,7 +143,7 @@ export const onRequest = async ({
   const commitFile = async (
     branch: string,
     sha: string | null,
-  ): Promise<{ commitUrl?: string }> => {
+  ): Promise<{ commitUrl?: string; commitSha?: string }> => {
     const payload: Record<string, unknown> = {
       message: commitMessage,
       content: encodeUtf8Base64(formattedJson),
@@ -158,8 +158,13 @@ export const onRequest = async ({
     if (!res.ok) {
       throw new Error(`GitHub commit failed (${res.status})`);
     }
-    const data = (await res.json()) as { commit?: { html_url?: string } };
-    return data.commit?.html_url ? { commitUrl: data.commit.html_url } : {};
+    const data = (await res.json()) as {
+      commit?: { html_url?: string; sha?: string };
+    };
+    return {
+      ...(data.commit?.html_url ? { commitUrl: data.commit.html_url } : {}),
+      ...(data.commit?.sha ? { commitSha: data.commit.sha } : {}),
+    };
   };
 
   try {
@@ -242,7 +247,14 @@ export const onRequest = async ({
     const currentSha = await getFileSha(baseBranch);
     const result = await commitFile(baseBranch, currentSha);
     return jsonResponse(
-      { ok: true, mode: "commit", branch: baseBranch, url: result.commitUrl },
+      {
+        ok: true,
+        mode: "commit",
+        repo,
+        branch: baseBranch,
+        ...(result.commitSha ? { commitSha: result.commitSha } : {}),
+        ...(result.commitUrl ? { url: result.commitUrl } : {}),
+      },
       200,
     );
   } catch (error) {

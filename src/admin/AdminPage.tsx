@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ThemeSwitch } from "../components/ThemeSwitch";
 import { PORTFOLIO_DATA } from "../data/portfolio";
+import {
+  deriveGitHubPagesUrl,
+  isTerminalBuildPhase,
+  type BuildStatusResult,
+} from "../fp/buildStatus";
 import { getOrElse, tryCatchOption } from "../fp/option";
 import type { ThemeMode } from "../fp/portfolioDomain";
 import {
@@ -12,6 +17,10 @@ import {
   type PortfolioSectionKey,
 } from "../fp/portfolioSchema";
 import "./admin.css";
+import {
+  BuildStatusBar,
+  type TrackedBuild,
+} from "./components/BuildStatusBar";
 import { JsonStudio } from "./components/JsonStudio";
 import { AboutEditor } from "./editors/AboutEditor";
 import { ArchiveEditor } from "./editors/ArchiveEditor";
@@ -31,8 +40,12 @@ interface AdminPageProps {
 type AdminMode = "visual" | "json";
 
 const DRAFT_STORAGE_KEY = "bftawfik-admin-draft";
+const BUILD_STORAGE_KEY = "bftawfik-admin-last-build";
+const BUILD_POLL_INTERVAL_MS = 5000;
+const BUILD_POLL_TIMEOUT_MS = 5 * 60 * 1000;
 const IS_DEV = import.meta.env.DEV;
 const SAVE_ENDPOINT = IS_DEV ? "/__admin/save" : "/api/publish";
+const STATUS_ENDPOINT = "/api/build-status";
 
 const readInitialData = (): { readonly data: PortfolioData; readonly hasDraft: boolean } => {
   const stored = getOrElse(
@@ -46,6 +59,26 @@ const readInitialData = (): { readonly data: PortfolioData; readonly hasDraft: b
     null,
   );
   return stored ? { data: stored, hasDraft: true } : { data: PORTFOLIO_DATA, hasDraft: false };
+};
+
+const readInitialBuild = (): TrackedBuild | null => {
+  if (IS_DEV) return null;
+  return getOrElse(
+    tryCatchOption(() => {
+      const raw = window.localStorage.getItem(BUILD_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<TrackedBuild>;
+      if (
+        typeof parsed.sha !== "string" ||
+        typeof parsed.startedAt !== "number" ||
+        typeof parsed.phase !== "string"
+      ) {
+        return null;
+      }
+      return parsed as TrackedBuild;
+    }),
+    null,
+  );
 };
 
 const sectionCount = (
@@ -87,8 +120,15 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
   const [dirtyCount, setDirtyCount] = useState(initial.hasDraft ? 1 : 0);
   const [saving, setSaving] = useState(false);
   const [lastPublishUrl, setLastPublishUrl] = useState<string | null>(null);
+  const [trackedBuild, setTrackedBuild] = useState<TrackedBuild | null>(
+    readInitialBuild,
+  );
+  const [checkingBuild, setCheckingBuild] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const originalTitleRef = useRef<string>(document.title);
+  const pollEpochRef = useRef(0);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -101,14 +141,135 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
     }, 3200);
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const baseTitle = originalTitleRef.current;
+    return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      document.title = baseTitle;
+    };
+  }, []);
+
+  const persistBuild = useCallback((next: TrackedBuild | null) => {
+    setTrackedBuild(next);
+    tryCatchOption(() => {
+      if (next) {
+        window.localStorage.setItem(BUILD_STORAGE_KEY, JSON.stringify(next));
+      } else {
+        window.localStorage.removeItem(BUILD_STORAGE_KEY);
+      }
+    });
+  }, []);
+
+  const checkBuildStatus = useCallback(
+    async (target: TrackedBuild, epoch: number) => {
+      setCheckingBuild(true);
+      try {
+        const res = await fetch(
+          `${STATUS_ENDPOINT}?sha=${encodeURIComponent(target.sha)}`,
+          { cache: "no-store" },
+        );
+        if (epoch !== pollEpochRef.current || !res.ok) return;
+        const payload = (await res.json()) as Partial<BuildStatusResult>;
+        if (!payload.ok || !payload.phase || !payload.message) return;
+
+        const completedAt = isTerminalBuildPhase(payload.phase)
+          ? Date.now()
+          : null;
+        const runUrl =
+          payload.deployRun?.url ?? payload.buildRun?.url ?? target.runUrl;
+        const next: TrackedBuild = {
+          sha: target.sha,
+          url: target.url,
+          startedAt: target.startedAt,
+          phase: payload.phase,
+          message: payload.message,
+          liveUrl: payload.liveUrl || target.liveUrl,
+          runUrl,
+          completedAt,
+        };
+        persistBuild(next);
+
+        if (payload.phase === "success" && target.phase !== "success") {
+          document.title = "✓ Live — Portfolio Admin";
+          notify("Build done — your site is live!");
+        } else if (payload.phase === "failed" && target.phase !== "failed") {
+          document.title = "✕ Failed — Portfolio Admin";
+          notify(payload.message);
+        } else if (!isTerminalBuildPhase(payload.phase)) {
+          document.title = "Building… — Portfolio Admin";
+        }
+      } catch {
+        // Keep current status; next poll or manual Check retries cleanly.
+      } finally {
+        if (epoch === pollEpochRef.current) {
+          setCheckingBuild(false);
+        }
+      }
     },
-    [],
+    [notify, persistBuild],
   );
+
+  const trackedBuildRef = useRef<TrackedBuild | null>(trackedBuild);
+  useEffect(() => {
+    trackedBuildRef.current = trackedBuild;
+  }, [trackedBuild]);
+
+  const trackedSha = trackedBuild?.sha ?? null;
+  const trackedStartedAt = trackedBuild?.startedAt ?? 0;
+  const isPollingActive =
+    !IS_DEV &&
+    trackedBuild !== null &&
+    !isTerminalBuildPhase(trackedBuild.phase);
+
+  useEffect(() => {
+    if (!isPollingActive || !trackedSha) {
+      return;
+    }
+
+    const epoch = pollEpochRef.current + 1;
+    pollEpochRef.current = epoch;
+
+    const tickTimer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+
+    const immediateTimer = window.setTimeout(() => {
+      if (trackedBuildRef.current) {
+        void checkBuildStatus(trackedBuildRef.current, epoch);
+      }
+    }, 0);
+
+    const pollTimer = window.setInterval(() => {
+      if (Date.now() - trackedStartedAt > BUILD_POLL_TIMEOUT_MS) {
+        window.clearInterval(pollTimer);
+        return;
+      }
+      if (trackedBuildRef.current) {
+        void checkBuildStatus(trackedBuildRef.current, epoch);
+      }
+    }, BUILD_POLL_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(tickTimer);
+      window.clearTimeout(immediateTimer);
+      window.clearInterval(pollTimer);
+    };
+  }, [isPollingActive, trackedSha, trackedStartedAt, checkBuildStatus]);
+
+  const handleManualStatusCheck = () => {
+    if (!trackedBuild) return;
+    const epoch = pollEpochRef.current + 1;
+    pollEpochRef.current = epoch;
+    void checkBuildStatus(trackedBuild, epoch);
+  };
+
+  const handleDismissBuild = () => {
+    pollEpochRef.current += 1;
+    document.title = originalTitleRef.current;
+    persistBuild(null);
+  };
 
   const updateData = useCallback((next: PortfolioData) => {
     setData(next);
@@ -145,6 +306,8 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
             error?: string;
             url?: string;
             mode?: string;
+            commitSha?: string;
+            repo?: string;
           })
         : {};
 
@@ -165,12 +328,29 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
       });
       setDirtyCount(0);
       if (body.url) setLastPublishUrl(body.url);
+
+      if (!IS_DEV && body.mode !== "pr" && body.commitSha) {
+        const startedAt = Date.now();
+        setNowMs(startedAt);
+        document.title = "Building… — Portfolio Admin";
+        persistBuild({
+          sha: body.commitSha,
+          url: body.url ?? null,
+          startedAt,
+          phase: "waiting",
+          message: "Waiting for GitHub Actions to start…",
+          liveUrl: body.repo ? deriveGitHubPagesUrl(body.repo) : "",
+          runUrl: null,
+          completedAt: null,
+        });
+      }
+
       notify(
         IS_DEV
           ? "Saved directly to src/data/portfolio.json"
           : body.mode === "pr"
             ? "Opened Pull Request on GitHub!"
-            : "Published to GitHub — CI will rebuild shortly!",
+            : "Published — tracking build status below!",
       );
     } catch {
       handleSaveDraft();
@@ -335,6 +515,16 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
           </Link>
         </div>
       </div>
+
+      {!IS_DEV && trackedBuild && (
+        <BuildStatusBar
+          build={trackedBuild}
+          nowMs={nowMs}
+          checking={checkingBuild}
+          onRefresh={handleManualStatusCheck}
+          onDismiss={handleDismissBuild}
+        />
+      )}
 
       {mode === "visual" ? (
         <div className="ad-shell">
