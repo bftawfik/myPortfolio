@@ -1,0 +1,141 @@
+/* Theme tokens scoped to html[data-theme] for seamless dark/light switching */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-bg: #07111e;
+  --pf-header-bg: rgba(7, 17, 30, 0.96);
+  --pf-footer-bg: #060d18;
+  --pf-card-bg: #0d1b2e;
+  --pf-card-hover-bg: #10233b;
+  --pf-elevated-bg: #11223a;
+  --pf-chip-bg: #07111e;
+  --pf-chip-text: #a9c4e4;
+  --pf-media-bg: #07111e;
+  --pf-archive-bg: transparent;
+  --pf-badge-bg: rgba(7, 17, 30, 0.86);
+
+  --pf-text: #f0f6fc;
+  --pf-muted: #8fa9c9;
+  --pf-border: #1e3554;
+  --pf-border-subtle: #192d48;
+  --pf-border-strong: #2a4a73;
+  --pf-border-elevated: #264268;
+  --pf-timeline-line: #1e3554;
+
+  --pf-primary: #256eb0;
+  --pf-primary-hover: #3082cb;
+  --pf-accent-blue: #6cb8f0;
+  --pf-accent-sky: #38bdf8;
+  --pf-accent-red: #e11d24;
+  --pf-accent-red-text: #f87171;
+  --pf-accent-amber: #f7a432;
+  --pf-accent-green: #3ec48d;
+  --pf-nav-active: #f0f6fc;
+  --pf-nav-indicator: #38bdf8;
+
+  --pf-filter-text: #93b0d4;
+  --pf-filter-prod-bg: #1e729e;
+  --pf-filter-ts-bg: #38bdf8;
+  --pf-filter-games-bg: #f7a432;
+  --pf-filter-ts-text: #07111e;
+  --pf-filter-games-text: #07111e;
+
+  --pf-modal-tab-active-bg: rgba(56, 189, 248, 0.12);
+  --pf-modal-tab-active-border: #38bdf8;
+  --pf-modal-tab-active-text: #f0f6fc;
+  --pf-modal-backdrop: rgba(4, 10, 20, 0.8);
+
+  --pf-slot-border: rgba(247, 164, 50, 0.55);
+  --pf-slot-bg: rgba(247, 164, 50, 0.08);
+  --pf-slot-text: #f7c375;
+
+  --pf-card-shadow: none;
+  --pf-card-hover-shadow: none;
+  --pf-elevated-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --pf-logo-shadow: drop-shadow(0 6px 18px rgba(3, 9, 18, 0.6));
+
+  --pf-hero-bg:
+    radial-gradient(ellipse 68% 72% at 18% 18%, rgba(72, 147, 204, 0.28), transparent 64%),
+    radial-gradient(ellipse 56% 64% at 84% 24%, rgba(56, 189, 248, 0.2), transparent 66%),
+    radial-gradient(ellipse 46% 52% at 58% 92%, rgba(37, 99, 235, 0.16), transparent 68%),
+    radial-gradient(ellipse 30% 38% at 6% 88%, rgba(225, 29, 36, 0.08), transparent 68%),
+    linear-gradient(180deg, #0a192d 0%, #07111e 100%);
+  --pf-section-tint:
+    radial-gradient(ellipse 60% 55% at 88% 20%, rgba(72, 147, 204, 0.14), transparent 68%),
+    radial-gradient(ellipse 45% 50% at 10% 80%, rgba(37, 110, 176, 0.1), transparent 70%);
+  --pf-contact-bg:
+    radial-gradient(ellipse 60% 85% at 16% 74%, rgba(72, 147, 204, 0.2), transparent 66%),
+    radial-gradient(ellipse 52% 80% at 86% 26%, rgba(56, 189, 248, 0.15), transparent 66%),
+    radial-gradient(ellipse 34% 45% at 92% 90%, rgba(247, 164, 50, 0.08), transparent 68%);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --pf-bg: #f4f8fc;
+  --pf-header-bg: rgba(255, 255, 255, 0.96);
+  --pf-footer-bg: #ffffff;
+  --pf-card-bg: #ffffff;
+  --pf-card-hover-bg: #fcfdff;
+  --pf-elevated-bg: #ffffff;
+  --pf-chip-bg: #f0f6fc;
+  --pf-chip-text: #355073;
+  --pf-media-bg: #e8f1fb;
+  --pf-archive-bg: #ffffff;
+  --pf-badge-bg: rgba(255, 255, 255, 0.92);
+
+  --pf-text: #0b1c33;
+  --pf-muted: #466184;
+  --pf-border: #d3e1f1;
+  --pf-border-subtle: #d6e3f1;
+  --pf-border-strong: #b9cfe8;
+  --pf-border-elevated: #bdd1e8;
+  --pf-timeline-line: #c6d9ed;
+
+  --pf-primary: #1d5f9e;
+  --pf-primary-hover: #164d82;
+  --pf-accent-blue: #1d5f9e;
+  --pf-accent-sky: #0369a1;
+  --pf-accent-red: #d41c22;
+  --pf-accent-red-text: #c8181e;
+  --pf-accent-amber: #b46409;
+  --pf-accent-green: #0f8a5f;
+  --pf-nav-active: #1d5f9e;
+  --pf-nav-indicator: #1d5f9e;
+
+  --pf-filter-text: #3f5a7d;
+  --pf-filter-prod-bg: #1e6fa0;
+  --pf-filter-ts-bg: #0284c7;
+  --pf-filter-games-bg: #c9730c;
+  --pf-filter-ts-text: #ffffff;
+  --pf-filter-games-text: #ffffff;
+
+  --pf-modal-tab-active-bg: #e6f1fc;
+  --pf-modal-tab-active-border: #1d5f9e;
+  --pf-modal-tab-active-text: #164d82;
+  --pf-modal-backdrop: rgba(11, 28, 51, 0.48);
+
+  --pf-slot-border: #d48216;
+  --pf-slot-bg: #fff6e6;
+  --pf-slot-text: #965005;
+
+  --pf-card-shadow: 0 1px 2px rgba(11, 28, 51, 0.04), 0 4px 12px rgba(29, 95, 158, 0.04);
+  --pf-card-hover-shadow: 0 10px 24px rgba(11, 28, 51, 0.1);
+  --pf-elevated-shadow: 0 20px 50px rgba(11, 28, 51, 0.18);
+  --pf-logo-shadow: drop-shadow(0 3px 10px rgba(11, 28, 51, 0.14));
+
+  --pf-hero-bg:
+    radial-gradient(ellipse 64% 70% at 16% 18%, rgba(72, 147, 204, 0.22), transparent 64%),
+    radial-gradient(ellipse 56% 64% at 86% 24%, rgba(56, 189, 248, 0.18), transparent 66%),
+    radial-gradient(ellipse 46% 52% at 54% 96%, rgba(37, 110, 176, 0.1), transparent 68%),
+    radial-gradient(ellipse 28% 36% at 6% 86%, rgba(225, 29, 36, 0.06), transparent 68%),
+    linear-gradient(180deg, #e8f1fb 0%, #f4f8fc 100%);
+  --pf-section-tint:
+    radial-gradient(ellipse 60% 60% at 88% 20%, rgba(72, 147, 204, 0.13), transparent 68%),
+    radial-gradient(ellipse 48% 54% at 12% 84%, rgba(56, 189, 248, 0.1), transparent 70%),
+    linear-gradient(180deg, #edf4fc 0%, #f4f8fc 100%);
+  --pf-contact-bg:
+    radial-gradient(ellipse 62% 85% at 14% 76%, rgba(72, 147, 204, 0.18), transparent 66%),
+    radial-gradient(ellipse 54% 80% at 86% 26%, rgba(56, 189, 248, 0.14), transparent 66%),
+    radial-gradient(ellipse 34% 46% at 92% 90%, rgba(247, 164, 50, 0.1), transparent 68%),
+    #eaf2fb;
+}
