@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback } from "react";
-import { HashRouter, Route, Routes } from "react-router";
+import { HashRouter, Navigate, Route, Routes } from "react-router";
 import { Layout } from "./components/Layout";
 import { PROFILE } from "./data/portfolio";
 import { useClipboard } from "./hooks/useClipboard";
@@ -14,6 +14,11 @@ import { WorkPage } from "./pages/WorkPage";
 // replaces this with null and tree-shakes src/admin/* completely out of dist/.
 const ADMIN_ENABLED =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_ADMIN === "true";
+
+// Online admin builds (.pages.dev) serve Admin exclusively and redirect "/" to
+// "/admin". Public portfolio pages live on GitHub Pages (.github.io).
+const ONLINE_ADMIN_ONLY =
+  !import.meta.env.DEV && import.meta.env.VITE_ENABLE_ADMIN === "true";
 
 const AdminPage = ADMIN_ENABLED
   ? lazy(() =>
@@ -30,6 +35,30 @@ export const App = () => {
   const handleCopyEmail = useCallback(() => {
     copy(PROFILE.email);
   }, [copy]);
+
+  if (ONLINE_ADMIN_ONLY && AdminPage) {
+    return (
+      <HashRouter>
+        <Routes>
+          <Route
+            path="/admin"
+            element={
+              <Suspense
+                fallback={
+                  <div className="container section-pad">
+                    <p className="body-muted">Loading admin editor…</p>
+                  </div>
+                }
+              >
+                <AdminPage theme={theme} onThemeChange={setTheme} />
+              </Suspense>
+            }
+          />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
+        </Routes>
+      </HashRouter>
+    );
+  }
 
   return (
     <HashRouter>

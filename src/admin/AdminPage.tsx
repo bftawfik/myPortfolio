@@ -48,6 +48,8 @@ const BUILD_POLL_TIMEOUT_MS = 5 * 60 * 1000;
 const IS_DEV = import.meta.env.DEV;
 const SAVE_ENDPOINT = IS_DEV ? "/__admin/save" : "/api/publish";
 const STATUS_ENDPOINT = "/api/build-status";
+const DEFAULT_PUBLIC_SITE_URL =
+  import.meta.env.VITE_PUBLIC_SITE_URL || "https://bftawfik.github.io/";
 
 const readInitialData = (): { readonly data: PortfolioData; readonly hasDraft: boolean } => {
   const stored = getOrElse(
@@ -125,12 +127,39 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
   const [trackedBuild, setTrackedBuild] = useState<TrackedBuild | null>(
     readInitialBuild,
   );
+  const [detectedLiveUrl, setDetectedLiveUrl] = useState<string | null>(null);
   const [checkingBuild, setCheckingBuild] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const originalTitleRef = useRef<string>(document.title);
   const pollEpochRef = useRef(0);
+
+  const publicSiteUrl =
+    import.meta.env.VITE_PUBLIC_SITE_URL ||
+    trackedBuild?.liveUrl ||
+    detectedLiveUrl ||
+    DEFAULT_PUBLIC_SITE_URL;
+
+  useEffect(() => {
+    if (IS_DEV || import.meta.env.VITE_PUBLIC_SITE_URL || trackedBuild?.liveUrl) {
+      return;
+    }
+    let cancelled = false;
+    void fetch(STATUS_ENDPOINT, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: Partial<BuildStatusResult> | null) => {
+        if (!cancelled && payload?.liveUrl) {
+          setDetectedLiveUrl(payload.liveUrl);
+        }
+      })
+      .catch(() => {
+        // Fallback DEFAULT_PUBLIC_SITE_URL remains active.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [trackedBuild?.liveUrl]);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -397,14 +426,31 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
       <header className="ad-topbar">
         <div className="ad-topbar-inner">
           <div className="ad-brand-group">
-            <Link to="/" className="logo-link" aria-label="Back to portfolio">
-              <img
-                src={data.profile.logoPath}
-                alt={`${data.profile.brand} logo`}
-                className="logo-img"
-                style={{ height: "28px" }}
-              />
-            </Link>
+            {IS_DEV ? (
+              <Link to="/" className="logo-link" aria-label="Back to portfolio">
+                <img
+                  src={data.profile.logoPath}
+                  alt={`${data.profile.brand} logo`}
+                  className="logo-img"
+                  style={{ height: "28px" }}
+                />
+              </Link>
+            ) : (
+              <a
+                href={publicSiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="logo-link"
+                aria-label="Open live portfolio"
+              >
+                <img
+                  src={data.profile.logoPath}
+                  alt={`${data.profile.brand} logo`}
+                  className="logo-img"
+                  style={{ height: "28px" }}
+                />
+              </a>
+            )}
             <span className="ad-brand-tag">
               {IS_DEV ? "Dev Admin" : "Online Admin"}
             </span>
@@ -512,9 +558,21 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
               </>
             )}
           </span>
-          <Link to="/" className="link-action" style={{ fontSize: "12px" }}>
-            ← View live site
-          </Link>
+          {IS_DEV ? (
+            <Link to="/" className="link-action" style={{ fontSize: "12px" }}>
+              ← View live site
+            </Link>
+          ) : (
+            <a
+              href={publicSiteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link-action"
+              style={{ fontSize: "12px" }}
+            >
+              View live site ↗
+            </a>
+          )}
         </div>
       </div>
 
@@ -705,9 +763,21 @@ export const AdminPage = ({ theme, onThemeChange }: AdminPageProps) => {
           <div className="ad-footer-right">
             <span className="ad-mono">{data.profile.siteLabel}</span>
             <span>·</span>
-            <Link to="/" className="link-action" style={{ fontSize: "12px" }}>
-              ← View live site
-            </Link>
+            {IS_DEV ? (
+              <Link to="/" className="link-action" style={{ fontSize: "12px" }}>
+                ← View live site
+              </Link>
+            ) : (
+              <a
+                href={publicSiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link-action"
+                style={{ fontSize: "12px" }}
+              >
+                View live site ↗
+              </a>
+            )}
           </div>
         </div>
       </footer>
